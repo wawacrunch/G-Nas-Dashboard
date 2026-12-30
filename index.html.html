@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G'Nas.co.id</title>
+<style>
+:root{color-scheme:light;--bg:#eef1f0;--panel:#fff;--ink:#17242b;--line:#cbd4d6;--brand:#0f5c6e;--on:#fff;--warn:#b3261e}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#10181c;--panel:#18242a;--ink:#e6eef0;--line:#33454d;--brand:#62bdd0;--on:#08242b;--warn:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:14px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+input,select{width:100%;padding:8px;font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:4px}
+button{font:inherit;padding:7px 12px;border:1px solid var(--brand);border-radius:4px;background:transparent;color:var(--brand);cursor:pointer}
+button.utama,nav button.aktif{background:var(--brand);color:var(--on)}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+th,td{text-align:left;padding:7px;border-bottom:1px solid var(--line)}
+.n{text-align:right}
+.total td{font-weight:700}
+#pesan,.low{color:var(--warn)}
+@media print{nav,form,button,.noprint{display:none}.panel{border:0}}
+nav button,#periode button{font-weight:bold}
+nav{position:fixed;top:0;bottom:0;left:0;width:180px;flex-direction:column;flex-wrap:nowrap;overflow-y:auto;margin:0;padding:12px 8px;background:var(--panel);border-right:1px solid var(--line)}
+nav button{text-align:left}
+main{padding-left:196px}
+nav button::before{margin-right:8px}
+nav [data-t="trx"]::before{content:"🧾"}
+nav [data-t="stok"]::before{content:"📦"}
+nav [data-t="kas"]::before{content:"💰"}
+nav [data-t="lr"]::before{content:"📈"}
+nav [data-t="admin"]::before{content:"⚙️"}
+nav [data-t="data"]::before{content:"💾"}
+@media(max-width:600px){nav{width:76px;padding:8px 4px}nav button{text-align:center;font-size:11px;padding:6px 2px}nav button::before{display:block;margin:0;font-size:22px}main{padding-left:84px}}
+@media print{nav{display:none}main{padding-left:16px}}
+nav #logout::before{content:"🚪"}
+</style>
+</head>
+<body>
+<form id="login" class="panel" style="max-width:320px;margin:80px auto">
+  <h2>Masuk</h2>
+  <p><input id="user" placeholder="Username" required></p>
+  <p><input id="pass" type="password" placeholder="Password" required></p>
+  <p><button class="utama">Login</button></p>
+  <p id="loginPesan" role="status"></p>
+</form>
+<main id="app" hidden>
+<h1>G'Nas Dashboard</h1>
+<nav id="nav">
+  <button data-t="trx" class="aktif">Transaksi</button>
+  <button data-t="stok">Inventori</button>
+  <button data-t="kas">Cash flow</button>
+  <button data-t="lr">Laba rugi</button>
+  <button data-t="admin">Administrator</button>
+  <button data-t="data">Cadangan data</button>
+  <button id="logout">Logout</button>
+</nav>
+<div id="pesan" role="status"></div>
+<div id="periode" class="panel grid noprint">
+  <label>Dari<input type="date" id="dari"></label>
+  <label>Sampai<input type="date" id="sampai"></label>
+  <button onclick="print()">Cetak / simpan PDF</button>
+  <button id="csv">Ekspor transaksi CSV</button>
+</div>
+
+<section id="trx">
+  <form id="fTrx" class="panel grid">
+    <label>Tanggal<input type="date" id="tgl" required></label>
+    <label>Jenis<select id="jenis">
+      <option value="jual">Penjualan</option>
+      <option value="beli">Pembelian barang</option>
+      <option value="awal">Stok awal</option>
+      <option value="beban">Biaya operasional</option>
+      <option value="lain">Pendapatan lain</option>
+      <option value="modal">Setoran modal / saldo awal kas</option>
+      <option value="prive">Pengambilan pemilik</option>
+    </select></label>
+    <label class="brg">Barang<select id="kode"></select></label>
+    <label class="brg">Satuan<select id="satuan"></select></label>
+    <label class="brg">Jumlah<input type="number" id="qty" min="1" step="1"></label>
+    <label><span id="lHarga">Harga per unit</span><input type="number" id="harga" min="0" step="1" required></label>
+    <label>Keterangan<input id="ket"></label>
+    <button class="utama">Simpan transaksi</button>
+  </form>
+  <div class="panel scroll"><table id="tTrx"></table></div>
+</section>
+
+<section id="stok" hidden>
+  <div class="panel scroll"><table id="tStok"></table></div>
+</section>
+
+<section id="admin" hidden>
+  <h2></h2>
+  <p><button class="utama">Create Master</button></p>
+  <form id="fBrg" class="panel grid">
+    <label>Kode<input id="bKode" required></label>
+    <label>Nama<input id="bNama" required></label>
+    <label>UOM terkecil<input id="bUom" list="daftarUom" required placeholder="PCS"></label>
+    <datalist id="daftarUom"><option value="PCS"><option value="BOX"><option value="PACK"><option value="DUS"><option value="KG"><option value="LTR"><option value="MTR"></datalist>
+    <label>UOM besar (opsional)<input id="bUom2" placeholder="KARTON"></label>
+    <label>Isi per UOM besar<input type="number" id="bIsi" min="2" step="1" placeholder="12"></label>
+    <label>Grosir: minimal qty (terkecil)<input type="number" id="bGMin" min="2" step="1"></label>
+    <label>Harga grosir per UOM terkecil<input type="number" id="bGHarga" min="0" step="1"></label>
+    <label>Harga jual<input type="number" id="bJual" min="0" required></label>
+    <label>Stok minimum<input type="number" id="bMin" min="0" value="5" required></label>
+    <button class="utama">Simpan barang</button>
+  </form>
+  <p>Simpan dengan kode yang sama untuk mengubah barang. Satu barang memakai satu UOM. Isi stoknya lewat menu Transaksi.</p>
+  <div class="panel scroll"><table id="tMaster"></table></div>
+</section>
+
+<section id="kas" hidden><div class="panel scroll"><table id="tKas"></table></div></section>
+<section id="lr" hidden><div class="panel scroll"><table id="tLR"></table></div></section>
+<section id="data" hidden>
+  <div class="panel">
+    <p><button class="utama" id="backup">Unduh cadangan</button></p>
+    <label>Pulihkan dari cadangan (mengganti semua data)<input type="file" id="pulih" accept=".json"></label>
+  </div>
+</section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'usaha-v1';
+const NAMA = {jual:'Penjualan', beli:'Pembelian', awal:'Stok awal', beban:'Biaya', lain:'Pendapatan lain', modal:'Setoran modal', prive:'Prive'};
+const ARAH = {jual:1, lain:1, modal:1, beli:-1, beban:-1, prive:-1, awal:0};
+const PAKAI_BARANG = ['jual','beli','awal'];
+let db = {barang:[], trx:[]}, yakin = null;
+try { db = JSON.parse(localStorage.getItem(KEY)) || db; } catch (e) {}
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const rp = n => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+const pesan = t => $('pesan').textContent = t;
+const uom = k => db.barang.find(b => b.kode === k)?.uom || '';
+const cari = k => db.barang.find(b => b.kode === k);
+const faktor = () => $('satuan').value === 'besar' ? cari($('kode').value).isi : 1;
+const format = (k, q) => {
+  const b = cari(k);
+  if (!b?.uom2 || q < b.isi) return q + ' ' + esc(b?.uom);
+  const sisa = q % b.isi;
+  return Math.floor(q / b.isi) + ' ' + esc(b.uom2) + (sisa ? ' + ' + sisa + ' ' + esc(b.uom) : '');
+};
+let manual = false;
+// harga beli terakhir (per UOM terkecil) sampai tanggal transaksi
+const hargaBeli = (k, tgl) => db.trx.filter(t => t.kode === k && t.tgl <= tgl && (t.jenis === 'beli' || t.jenis === 'awal'))
+  .sort((a, b) => a.tgl.localeCompare(b.tgl) || a.id - b.id).pop()?.harga || 0;
+function isiHarga() {
+  if (manual) return;
+  const b = cari($('kode').value);
+  if ($('jenis').value !== 'jual' || !b) return;
+  const f = faktor(), pcs = Number($('qty').value) * f;
+  const grosir = b.gMin && pcs >= b.gMin;
+  $('harga').value = (grosir ? b.gHarga : b.jual) * f;
+}
+const simpan = () => {
+  try { localStorage.setItem(KEY, JSON.stringify(db)); }
+  catch (e) { pesan('Data tidak bisa disimpan di browser ini. Unduh cadangan.'); }
+};
+const baris = (sel, tag = 'td', cls = '') =>
+  `<tr class="${cls}">${sel.map(s => `<${tag}>${s}</${tag}>`).join('')}</tr>`;
+
+// Semua stok dan HPP (rata-rata) dihitung ulang dari urutan transaksi
+function hitung(trx) {
+  const s = {};
+  db.barang.forEach(b => s[b.kode] = {qty:0, nilai:0});
+  const urut = [...trx].sort((a, b) => a.tgl.localeCompare(b.tgl) || a.id - b.id);
+  const hasil = urut.map(t => {
+    const r = {...t, total: t.harga, hpp: 0};
+    if (PAKAI_BARANG.includes(t.jenis)) {
+      const x = s[t.kode] || (s[t.kode] = {qty:0, nilai:0});
+      r.total = t.qty * t.harga;
+      if (t.jenis === 'jual') {
+        if (t.qty > x.qty) r.kurang = true;
+        r.hpp = x.qty ? x.nilai / x.qty * t.qty : 0;
+        x.qty -= t.qty; x.nilai -= r.hpp;
+      } else { x.qty += t.qty; x.nilai += r.total; }
+    }
+    return r;
+  });
+  return {hasil, stok: s};
+}
+
+function tampil() {
+  const d = $('dari').value, sp = $('sampai').value;
+  const semua = hitung(db.trx).hasil;
+  const sampai = semua.filter(t => t.tgl <= sp);
+  const per = sampai.filter(t => t.tgl >= d);
+  const posisi = hitung(db.trx.filter(t => t.tgl <= sp)).stok;
+
+  $('kode').innerHTML = db.barang.map(b => `<option value="${esc(b.kode)}">${esc(b.kode)} - ${esc(b.nama)}</option>`).join('');
+
+  $('tTrx').innerHTML = baris(['Tanggal','Jenis','Barang','Jumlah','Total','Keterangan',''], 'th') +
+    per.map(t => baris([esc(t.tgl), NAMA[t.jenis], esc(t.kode), t.qty ? format(t.kode, t.qty) : '', rp(t.total), esc(t.ket),
+      `<button data-id="${Number(t.id)}">${yakin === t.id ? 'Yakin hapus?' : 'Hapus'}</button>`])).join('');
+
+  $('tMaster').innerHTML = baris(['Kode','Nama','UOM','Konversi','Harga jual','Grosir','Stok minimum',''], 'th') +
+    db.barang.map((b, i) => baris([esc(b.kode), esc(b.nama), esc(b.uom), b.uom2 ? `1 ${esc(b.uom2)} = ${b.isi} ${esc(b.uom)}` : '-', rp(b.jual), b.gMin ? `≥ ${b.gMin}: ${rp(b.gHarga)}` : '-', b.min,
+      `<button data-ubah="${i}">Ubah</button> <button data-hapus="${i}">Hapus</button>`])).join('');
+
+  let nilai = 0;
+  $('tStok').innerHTML = baris(['Kode','Nama','Stok','Modal rata-rata','Harga jual','Nilai stok'], 'th') +
+    db.barang.map(b => {
+      const x = posisi[b.kode] || {qty:0, nilai:0};
+      nilai += x.nilai;
+      return baris([esc(b.kode), esc(b.nama),
+        x.qty <= b.min ? `<span class="low">${format(b.kode, x.qty)} (menipis)</span>` : format(b.kode, x.qty),
+        rp(x.qty ? x.nilai / x.qty : 0), rp(b.jual), rp(x.nilai)]);
+    }).join('') + baris(['Total','','','','',rp(nilai)], 'td', 'total');
+
+  const kas = t => ARAH[t.jenis] * t.total;
+  const awal = sampai.filter(t => t.tgl < d).reduce((a, t) => a + kas(t), 0);
+  let saldo = awal;
+  $('tKas').innerHTML = baris(['Tanggal','Uraian','Masuk','Keluar','Saldo'], 'th') +
+    baris(['', 'Saldo awal', '', '', rp(awal)]) +
+    per.filter(t => ARAH[t.jenis]).map(t => {
+      const k = kas(t); saldo += k;
+      return baris([esc(t.tgl), NAMA[t.jenis] + ' ' + esc(t.ket || t.kode), k > 0 ? rp(k) : '', k < 0 ? rp(-k) : '', rp(saldo)]);
+    }).join('') + baris(['', 'Saldo akhir', '', '', rp(saldo)], 'td', 'total');
+
+  const jum = (j, f = 'total') => per.filter(t => t.jenis === j).reduce((a, t) => a + t[f], 0);
+  const jual = jum('jual'), hpp = jum('jual', 'hpp'), lain = jum('lain'), beban = jum('beban');
+  $('tLR').innerHTML = baris([`Laporan laba rugi ${esc(d)} s.d. ${esc(sp)}`, ''], 'th') +
+    [['Penjualan', jual], ['Harga pokok penjualan', -hpp], ['Laba kotor', jual - hpp, 1],
+     ['Pendapatan lain', lain], ['Biaya operasional', -beban], ['Laba (rugi) bersih', jual - hpp + lain - beban, 1]]
+    .map(([n, v, tebal]) => baris([n, rp(v)], 'td', tebal ? 'total' : '')).join('');
+}
+
+function aturForm() {
+  const j = $('jenis').value, pakai = PAKAI_BARANG.includes(j);
+  document.querySelectorAll('.brg').forEach(e => e.hidden = !pakai);
+  $('qty').required = $('kode').required = pakai;
+  $('lHarga').textContent = pakai ? 'Harga per unit' : 'Nominal';
+  const b = cari($('kode').value);
+  $('satuan').innerHTML = b ? `<option value="kecil">${esc(b.uom)}</option>` + (b.uom2 ? `<option value="besar">${esc(b.uom2)}</option>` : '') : '';
+  $('harga').value = '';
+  manual = false;
+  isiHarga();
+}
+
+$('nav').onclick = e => {
+  const t = e.target.dataset.t;
+  if (!t) return;
+  document.querySelectorAll('section').forEach(s => s.hidden = s.id !== t);
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('aktif', b.dataset.t === t));
+  pesan('');
+};
+$('jenis').onchange = $('kode').onchange = aturForm;
+$('qty').oninput = isiHarga;
+$('satuan').onchange = () => { manual = false; $('harga').value = ''; isiHarga(); };
+$('harga').oninput = () => manual = $('harga').value !== '';
+$('dari').onchange = $('sampai').onchange = tampil;
+
+$('fTrx').onsubmit = e => {
+  e.preventDefault();
+  const jenis = $('jenis').value, pakai = PAKAI_BARANG.includes(jenis);
+  const t = {id: Date.now(), tgl: $('tgl').value, jenis, kode: pakai ? $('kode').value : '',
+    qty: pakai ? Number($('qty').value) : 0, harga: Number($('harga').value), ket: $('ket').value.trim()};
+  if (pakai) { const f = faktor(); t.qty *= f; t.harga /= f; }
+  const min = jenis === 'jual' ? hargaBeli(t.kode, t.tgl) : 0;
+  if (t.harga < min - 1e-6) return pesan('Ditolak: harga jual di bawah harga beli. Minimal ' + rp(min * faktor()) + ' per ' + $('satuan').selectedOptions[0].text + '.');
+  if (hitung([...db.trx, t]).hasil.some(x => x.kurang)) return pesan('Stok tidak cukup pada tanggal tersebut.');
+  db.trx.push(t); simpan();
+  $('qty').value = $('ket').value = '';
+  manual = false;
+  pesan(t.tgl < $('dari').value || t.tgl > $('sampai').value ? 'Tersimpan, tetapi di luar periode yang ditampilkan.' : '');
+  tampil(); aturForm();
+};
+
+$('tTrx').onclick = e => {
+  const id = Number(e.target.dataset.id);
+  if (!id) return;
+  if (yakin !== id) { yakin = id; return tampil(); }
+  const sisa = db.trx.filter(t => t.id !== id);
+  yakin = null;
+  if (hitung(sisa).hasil.some(x => x.kurang)) pesan('Tidak bisa dihapus karena stoknya sudah terjual.');
+  else { db.trx = sisa; simpan(); pesan(''); }
+  tampil(); aturForm();
+};
+
+$('fBrg').onsubmit = e => {
+  e.preventDefault();
+  const b = {kode: $('bKode').value.trim(), nama: $('bNama').value.trim(), uom: $('bUom').value.trim().toUpperCase(),
+    uom2: $('bUom2').value.trim().toUpperCase(), isi: Number($('bIsi').value),
+    gMin: Number($('bGMin').value), gHarga: Number($('bGHarga').value), jual: Number($('bJual').value), min: Number($('bMin').value)};
+  if (!b.kode || !b.nama || !b.uom) return pesan('Kode, nama, dan UOM wajib diisi.');
+  if (!!b.uom2 !== !!b.isi) return pesan('Isi UOM besar dan jumlah isinya secara berpasangan.');
+  if (!!b.gMin !== !!$('bGHarga').value) return pesan('Isi minimal qty grosir dan harganya secara berpasangan.');
+  const i = db.barang.findIndex(x => x.kode === b.kode);
+  if (i < 0) db.barang.push(b); else db.barang[i] = b;
+  simpan(); e.target.reset(); pesan(''); tampil(); aturForm();
+};
+
+$('tMaster').onclick = e => {
+  const b = db.barang[e.target.dataset.ubah];
+  if (!b) return;
+  $('bKode').value = b.kode; $('bNama').value = b.nama; $('bUom').value = b.uom || '';
+  $('bJual').value = b.jual; $('bMin').value = b.min;
+  $('bUom2').value = b.uom2 || ''; $('bIsi').value = b.isi || '';
+  $('bGMin').value = b.gMin || ''; $('bGHarga').value = b.gMin ? b.gHarga : '';
+  $('bNama').focus();
+};
+
+$('tMaster').addEventListener('click', e => {
+  const i = e.target.dataset.hapus;
+  if (i === undefined) return;
+  const b = db.barang[i];
+  if (db.trx.some(t => t.kode === b.kode)) return pesan('Barang sudah punya transaksi, tidak bisa dihapus.');
+  if (!confirm('Hapus barang ' + b.kode + ' - ' + b.nama + '?')) return;
+  db.barang.splice(i, 1);
+  simpan(); pesan(''); tampil(); aturForm();
+});
+
+function unduh(nama, isi, tipe) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([isi], {type: tipe}));
+  a.download = nama;
+  a.click();
+}
+$('backup').onclick = () => unduh('cadangan-usaha.json', JSON.stringify(db), 'application/json');
+$('pulih').onchange = async e => {
+  try {
+    const x = JSON.parse(await e.target.files[0].text());
+    if (!Array.isArray(x.barang) || !Array.isArray(x.trx)) throw 0;
+    db = x; simpan(); tampil(); aturForm(); pesan('Data berhasil dipulihkan.');
+  } catch (err) { pesan('File cadangan tidak valid.'); }
+};
+$('csv').onclick = () => {
+  const sel = v => {
+    let s = String(v ?? '');
+    if (/^[=+\-@]/.test(s)) s = "'" + s;
+    return '"' + s.replace(/"/g, '""') + '"';
+  };
+  const d = $('dari').value, sp = $('sampai').value;
+  const rows = hitung(db.trx).hasil.filter(t => t.tgl >= d && t.tgl <= sp)
+    .map(t => [t.tgl, NAMA[t.jenis], t.kode, t.qty, uom(t.kode), t.harga, t.total, Math.round(t.hpp), t.ket]);
+  const csv = [['Tanggal','Jenis','Kode','Qty','UOM','Harga','Total','HPP','Keterangan'], ...rows]
+    .map(r => r.map(sel).join(',')).join('\n');
+  unduh('transaksi.csv', '\ufeff' + csv, 'text/csv');
+};
+
+const hari = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+$('tgl').value = $('sampai').value = hari;
+$('dari').value = hari.slice(0, 8) + '01';
+tampil(); aturForm();
+</script>
+<script>
+// Hanya latihan tampilan, bukan pengaman sungguhan
+const el = id => document.getElementById(id);
+function atur(masuk) {
+  el('login').hidden = masuk;
+  el('app').hidden = !masuk;
+  try { masuk ? sessionStorage.setItem('login', '1') : sessionStorage.removeItem('login'); } catch (e) {}
+}
+el('login').onsubmit = e => {
+  e.preventDefault();
+  if (el('user').value === 'wawa' && el('pass').value === 'ganteng') {
+    el('loginPesan').textContent = '';
+    e.target.reset();
+    atur(true);
+  } else el('loginPesan').textContent = 'NGAWOOOO LUUU!!!';
+};
+el('logout').onclick = () => atur(false);
+try { if (sessionStorage.getItem('login')) atur(true); } catch (e) {}
+</script>
+</body>
+</html>
